@@ -33,34 +33,36 @@ const About = () => {
             </CardHeader>
 
             <CardContent className="space-y-4">
-              <p className="text-base sm:text-lg text-muted-foreground text-center leading-relaxed text-justify">
-                I’m a <b>Backend-Focused Developer</b> passionate about building
-                scalable, efficient, and production-ready applications. I work
-                with <b>Java</b>, <b>Spring Boot</b>, <b>Next.js</b>, and modern
-                web technologies to create practical solutions with clean
-                architecture.
+              <p className="text-base sm:text-lg text-muted-foreground leading-relaxed text-justify">
+                Hi, I’m a backend developer who loves building the logic and
+                systems that keep apps running smoothly. I mostly work with{" "}
+                <b>Java</b> and <b>Spring Boot</b>, and I really enjoy figuring
+                out how to handle complex things like multi-tenant setups and
+                secure backend workflows.
               </p>
 
-              <p className="text-base sm:text-lg text-muted-foreground text-center leading-relaxed text-justify">
-                I have built real-world projects including a{" "}
-                <b>Wedding Album Platform</b> developed with <b>Next.js</b>, and
-                a <b>Multi-Tenant ID Card SaaS</b> system with{" "}
-                <b>Next.js frontend</b> integrated with a{" "}
-                <b>Spring Boot backend</b>.
+              <p className="text-base sm:text-lg text-muted-foreground leading-relaxed text-justify">
+                Lately, I've been working on some cool projects like a
+                Multi-Tenant ID Card SaaS platform (handling secure data
+                isolation for vendors and admins) and an e-commerce platform. I
+                use <b>Next.js</b> when I need to handle the full-stack side of
+                things.
               </p>
 
-              <p className="text-base sm:text-lg text-muted-foreground text-center leading-relaxed text-justify">
-                I’m comfortable designing <b>REST APIs</b>, handling databases
-                such as <b>MySQL</b>, <b>PostgreSQL</b>, and <b>MongoDB</b>,
-                optimizing queries, and building reliable backend workflows for
-                real business needs.
+              <p className="text-base sm:text-lg text-muted-foreground leading-relaxed text-justify">
+                I am pretty comfortable designing <b>REST APIs</b>, connecting
+                databases like <b>PostgreSQL</b>, <b>MySQL</b>, or{" "}
+                <b>MongoDB</b>, and deploying serverless pieces using{" "}
+                <b>AWS S3 and Lambda</b> to process bulk files. For version
+                control, I stick to <b>Git and GitHub</b>.
               </p>
 
-              <p className="text-base sm:text-lg text-muted-foreground text-center leading-relaxed text-justify">
-                Currently, I’m strengthening my{" "}
-                <b>Data Structures & Algorithms</b>, exploring{" "}
-                <b>System Design</b>, and continuously improving as a software
-                engineer who loves solving meaningful problems.
+              <p className="text-base sm:text-lg text-muted-foreground leading-relaxed text-justify">
+                Right now, I am focusing on sharpening my{" "}
+                <b>Data Structures & Algorithms (DSA)</b> skills and learning
+                deep <b>System Desing</b> concepts so I can build even more
+                scalable stuff. I just love solving real, practical problems
+                through clean code.
               </p>
             </CardContent>
           </Card>

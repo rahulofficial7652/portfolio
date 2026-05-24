@@ -43,7 +43,7 @@ const Hero = () => {
               Java Backend Developer
             </motion.p>
             <motion.p className="text-base sm:text-lg text-muted-foreground mb-8" variants={itemVariants}>
-             Building robust and scalable backend systems with a passion for clean code and problem-solving.
+            Building clean, scalable backend systems and high-performance APIs. Passionate about system design and clean code
             </motion.p>
             <motion.div className="flex flex-col sm:flex-row justify-center md:justify-start gap-4" variants={itemVariants}>
               <Button size="lg" className="w-full sm:w-auto" asChild>

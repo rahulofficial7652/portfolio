@@ -7,7 +7,8 @@ import {
   Wind,
   BrainCircuit,
   Cloud,
-  Boxes
+  Boxes,
+  
 } from 'lucide-react';
 
 export type SkillCategory = {
@@ -29,27 +30,28 @@ export const skills: SkillCategory[] = [
       { name: 'REST APIs', icon: Server },
       { name: 'MySQL', icon: Database },
       { name: 'Git & GitHub', icon: GitMerge },
+      { name: 'MongoDB', icon: Database },
       { name: 'Next.js', icon: Code },
     ],
   },
   {
     name: 'Secondary Skills',
     skills: [
-      { name: 'PostgreSQL', icon: Database },
-      { name: 'MongoDB', icon: Database },
+      { name: 'PostgreSQL', icon: Database },   
       { name: 'React', icon: Code },
       { name: 'Tailwind CSS', icon: Wind },
       { name: 'Docker', icon: Boxes },
-      { name: 'AWS (Basic)', icon: Cloud },
+      { name: 'AWS (S3 and Lambda)', icon: Cloud },
+      { name: 'System Design(Basic)', icon: BrainCircuit },
+
     ],
   },
   {
     name: 'Currently Learning',
     skills: [
       { name: 'Microservices', icon: BrainCircuit },
-      { name: 'System Design', icon: BrainCircuit },
+      { name: 'System Design (Indepth)', icon: BrainCircuit },
       { name: 'Kafka', icon: BrainCircuit },
-      { name: 'Kubernetes', icon: BrainCircuit },
     ],
   },
 ];
