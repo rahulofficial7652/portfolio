@@ -15,8 +15,8 @@ export default function Home() {
       <main className="flex flex-col mx-auto max-w-full">
         <Hero />
         <About />
-        <Skills />
         <Projects />
+        <Skills />
         <Achievements />
         <Contact />
       </main>

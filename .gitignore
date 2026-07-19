@@ -88,3 +88,5 @@ public/generated/
 # Prisma
 prisma/*.db
 prisma/migrations/
+.vercel
+.env*

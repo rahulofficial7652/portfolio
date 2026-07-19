@@ -4,20 +4,20 @@ export type Project = {
   techStack: string[];
   type: string;
   liveDemoUrl: string;
-  githubUrl: string;
+  caseStudyUrl: string;
   image: string;
   aiHint: string;
 };
 
 export const projects: Project[] = [
   {
-    title: "Multi-Tenant ID Card SaaS Platform",
+    title: "Cardexa — Multi-Tenant ID Card SaaS",
     description:
-      "A scalable ID card management platform that allows organizations to manage employees, customize templates, and generate professional ID cards with secure authentication and cloud-based file handling.",
+      "A web-based platform for managing organizations, employee data, ID card templates, and bulk ID card generation. Built with multi-tenant data isolation, JWT-based authentication, cloud file storage, and serverless PDF processing using AWS Lambda.",
     techStack: ["Next.js", "MongoDB", "JWT", "AWS Lambda", "AWS S3"],
     type: "Private repo",
     liveDemoUrl: "https://cardexa.co.in/",
-    githubUrl: "#",
+    caseStudyUrl: "#",
     image: "https://placehold.co/600x400.png",
     aiHint: "id card dashboard",
   },
@@ -34,7 +34,7 @@ export const projects: Project[] = [
     ],
     type: "Private repo",
     liveDemoUrl: "https://www.pcbazzar.in/", // Yahan live link daal dena jab deploy ho jaye
-    githubUrl: "null", // Yahan aapka repository link aayega
+    caseStudyUrl: "null", // Yahan aapka repository link aayega
     image: "https://placehold.co/600x400.png", // PC Bazzar ka ek clean screenshot
     aiHint: "e-commerce store dashboard preview",
   },

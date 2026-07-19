@@ -1,7 +1,7 @@
 'use client';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
-import { Download, Send } from 'lucide-react';
+import { Download, Send, FolderGit} from 'lucide-react';
 import Image from 'next/image';
 
 const Hero = () => {
@@ -49,6 +49,11 @@ const Hero = () => {
               <Button size="lg" className="w-full sm:w-auto" asChild>
                 <a href="https://drive.google.com/file/d/1OffKjRUHyZfJIhzkno9BJnJTVEw2u6cR/view?usp=sharing" download target="_blank">
                   <Download className="mr-2 h-5 w-5" /> Download Resume
+                </a>
+              </Button>
+                <Button size="lg" variant="destructive" className="w-full sm:w-auto" asChild>
+                <a href="#projects">
+                  <FolderGit className="mr-2 h-5 w-5" /> Projects
                 </a>
               </Button>
               <Button size="lg" variant="secondary" className="w-full sm:w-auto" asChild>

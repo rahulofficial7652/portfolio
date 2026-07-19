@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { projects, type Project } from '@/data/projects';
-import { Github, ExternalLink } from 'lucide-react';
+import { BriefcaseBusiness, ExternalLink } from 'lucide-react';
 
 const ProjectCard = ({ project, index }: { project: Project; index: number }) => {
   const { ref, inView } = useInView({
@@ -45,13 +45,13 @@ const ProjectCard = ({ project, index }: { project: Project; index: number }) =>
             ))}
           </div>
         </CardContent>
-        <CardFooter className="flex justify-end gap-4">
-          <Button variant="secondary">{project.type}</Button>
-          <div className="flex items-center gap-2">
+        <CardFooter className="flex justify-around ">
+          {/* <Button variant="secondary">{project.type}</Button> */}
+          {/* <div className="flex items-center gap-2"> */}
             
-          <Button variant="outline" asChild>
-            <a href={project.githubUrl} target="_blank" rel="noopener noreferrer">
-              <Github className="mr-2 h-4 w-4" /> GitHub
+          <Button variant="destructive" asChild>
+            <a href={project.caseStudyUrl} target="_blank" rel="noopener noreferrer">
+              <BriefcaseBusiness className="mr-2 h-4 w-4" /> Case Study
             </a>
           </Button>
           <Button asChild>
@@ -59,7 +59,7 @@ const ProjectCard = ({ project, index }: { project: Project; index: number }) =>
               <ExternalLink className="mr-2 h-4 w-4" /> Live Demo
             </a>
           </Button>
-          </div>
+          {/* </div> */}
         </CardFooter>
       </Card>
     </motion.div>
