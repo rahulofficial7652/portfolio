@@ -7,7 +7,7 @@ import { useInView } from 'react-intersection-observer';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { projects, type Project } from '@/data/projects';
+import { projects, type Project } from '@/data/projectData';
 import { BriefcaseBusiness, ExternalLink } from 'lucide-react';
 
 const ProjectCard = ({ project, index }: { project: Project; index: number }) => {
@@ -46,8 +46,8 @@ const ProjectCard = ({ project, index }: { project: Project; index: number }) =>
           </div>
         </CardContent>
         <CardFooter className="flex justify-around ">
-          {/* <Button variant="secondary">{project.type}</Button> */}
-          {/* <div className="flex items-center gap-2"> */}
+          {/* <Button variant="secondary">{project.type}</Button>
+          <div className="flex items-center gap-2"></div> */}
             
           <Button variant="destructive" asChild>
             <a href={project.caseStudyUrl} target="_blank" rel="noopener noreferrer">
