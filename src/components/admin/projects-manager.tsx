@@ -12,7 +12,7 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
-import type { AdminPostDTO, AdminProjectDTO } from '@/lib/admin-service';
+import type { AdminPostOptionDTO, AdminProjectDTO } from '@/lib/admin-service';
 import { slugify } from '@/lib/content-utils';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
@@ -49,7 +49,7 @@ import { TagInput } from './tag-input';
 
 type ProjectsManagerProps = {
   initialProjects: AdminProjectDTO[];
-  availablePosts: AdminPostDTO[];
+  availablePosts: AdminPostOptionDTO[];
 };
 
 type ProjectFormState = {

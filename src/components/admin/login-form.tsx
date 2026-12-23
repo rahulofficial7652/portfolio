@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -32,18 +33,24 @@ export function AdminLoginForm() {
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        setError(data.error || 'Authentication failed.');
+        const msg = data.error || 'Authentication failed.';
+        setError(msg);
+        toast.error('Login failed', { description: msg });
         return;
       }
 
+      toast.success('Welcome back!', { description: 'Signed in to Portfolio CMS.' });
       const rawNext = searchParams.get('next') || '';
       const safeNext =
         rawNext.startsWith('/admin') && !rawNext.startsWith('//') ? rawNext : '/admin';
 
       router.replace(safeNext);
       router.refresh();
-    } catch {
-      setError('Unable to reach authentication service.');
+    } catch (err) {
+      console.error('[Admin Login Error]', err);
+      const msg = 'Unable to reach authentication service.';
+      setError(msg);
+      toast.error('Connection error', { description: msg });
     } finally {
       setIsSubmitting(false);
     }

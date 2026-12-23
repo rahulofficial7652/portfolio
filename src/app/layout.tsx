@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, Space_Grotesk } from 'next/font/google';
 import { SpeedInsights } from '@vercel/speed-insights/next';
+import { GlobalErrorListener } from '@/components/global-error-listener';
 import { ThemeProvider } from '@/components/theme-provider';
+import { SonnerToaster } from '@/components/ui/sonner';
 import { Toaster } from '@/components/ui/toaster';
 import { getSiteConfig } from '@/lib/portfolio-service';
 import './globals.css';
@@ -51,8 +53,10 @@ export default function RootLayout({
     >
       <body className="font-body antialiased">
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
+          <GlobalErrorListener />
           {children}
           <Toaster />
+          <SonnerToaster />
         </ThemeProvider>
         <SpeedInsights />
       </body>

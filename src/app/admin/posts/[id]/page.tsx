@@ -3,7 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { AdminGuard } from '@/components/admin/admin-guard';
 import { DbUnconfiguredNotice } from '@/components/admin/db-unconfigured-notice';
 import { PostEditor } from '@/components/admin/post-editor';
-import { getAdminPostById, listAdminProjects } from '@/lib/admin-service';
+import { getAdminPostById, listAdminProjectOptions } from '@/lib/admin-service';
 import { isValidObjectId } from '@/lib/api-utils';
 import { requireAdmin } from '@/lib/auth';
 import { isMongoConfigured } from '@/lib/db';
@@ -35,7 +35,7 @@ export default async function EditAdminPostPage({ params }: EditPostPageProps) {
 
   const [post, projects] = await Promise.all([
     getAdminPostById(id),
-    listAdminProjects(),
+    listAdminProjectOptions(),
   ]);
 
   if (!post) {

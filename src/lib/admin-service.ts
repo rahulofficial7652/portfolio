@@ -69,6 +69,46 @@ export type AdminOverviewDTO = {
   recentPosts: AdminPostDTO[];
 };
 
+export type AdminPostOptionDTO = {
+  id: string;
+  title: string;
+  slug: string;
+  status: PostStatus;
+};
+
+export type AdminProjectOptionDTO = {
+  id: string;
+  title: string;
+};
+
+export async function listAdminPostOptions(): Promise<AdminPostOptionDTO[]> {
+  await connectDB();
+  const docs = await PostModel.find()
+    .select('_id title slug status')
+    .sort({ updatedAt: -1 })
+    .lean();
+
+  return docs.map((doc) => ({
+    id: String(doc._id),
+    title: doc.title,
+    slug: doc.slug,
+    status: doc.status,
+  }));
+}
+
+export async function listAdminProjectOptions(): Promise<AdminProjectOptionDTO[]> {
+  await connectDB();
+  const docs = await ProjectModel.find()
+    .select('_id title')
+    .sort({ displayOrder: 1, title: 1 })
+    .lean();
+
+  return docs.map((doc) => ({
+    id: String(doc._id),
+    title: doc.title,
+  }));
+}
+
 export async function listAdminProjects(): Promise<AdminProjectDTO[]> {
   await connectDB();
   await ensureSiteConfigInitialized();
@@ -116,6 +156,7 @@ export async function listAdminPosts(filters?: {
   if (filters?.status) query.status = filters.status;
 
   const docs = await PostModel.find(query)
+    .select('-content')
     .sort({ updatedAt: -1 })
     .populate<{ projectId: { _id: unknown; title: string } | null }>('projectId', 'title')
     .lean();
@@ -125,11 +166,11 @@ export async function listAdminPosts(filters?: {
     title: doc.title,
     slug: doc.slug,
     excerpt: doc.excerpt,
-    content: doc.content,
+    content: '',
     coverImage: doc.coverImage ?? '',
     coverImageAlt: doc.coverImageAlt ?? '',
     tags: doc.tags ?? [],
-    readingTime: doc.readingTime ?? calculateReadingTime(doc.content),
+    readingTime: doc.readingTime ?? 1,
     type: doc.type,
     projectId: doc.projectId ? String(doc.projectId._id) : null,
     linkedProjectTitle: doc.projectId?.title ?? null,
@@ -215,8 +256,8 @@ export async function getAdminOverviewData(): Promise<AdminOverviewDTO> {
       draftPosts,
       caseStudies,
       blogPosts,
-      projects,
-      posts,
+      recentProjectDocs,
+      recentPostDocs,
     ] = await Promise.all([
       ProjectModel.countDocuments({ status: 'PUBLISHED' }),
       ProjectModel.countDocuments({ status: 'DRAFT' }),
@@ -224,9 +265,65 @@ export async function getAdminOverviewData(): Promise<AdminOverviewDTO> {
       PostModel.countDocuments({ status: 'DRAFT' }),
       PostModel.countDocuments({ type: 'PROJECT_CASE_STUDY' }),
       PostModel.countDocuments({ type: 'BLOG' }),
-      listAdminProjects(),
-      listAdminPosts(),
+      ProjectModel.find()
+        .sort({ displayOrder: 1, createdAt: -1 })
+        .limit(5)
+        .populate<{ blogPostId: { _id: unknown; title: string; slug: string; status: PostStatus } | null }>(
+          'blogPostId',
+          'title slug status'
+        )
+        .lean(),
+      PostModel.find()
+        .select('-content')
+        .sort({ updatedAt: -1 })
+        .limit(5)
+        .populate<{ projectId: { _id: unknown; title: string } | null }>('projectId', 'title')
+        .lean(),
     ]);
+
+    const recentProjects: AdminProjectDTO[] = recentProjectDocs.map((doc) => ({
+      id: String(doc._id),
+      title: doc.title,
+      slug: doc.slug,
+      shortDescription: doc.shortDescription,
+      techStack: doc.techStack ?? [],
+      liveDemoUrl: doc.liveDemoUrl ?? '',
+      githubUrl: doc.githubUrl ?? '',
+      coverImage: doc.coverImage ?? '',
+      aiHint: doc.aiHint ?? '',
+      blogPostId: doc.blogPostId ? String(doc.blogPostId._id) : null,
+      linkedPostTitle: doc.blogPostId?.title ?? null,
+      linkedPostSlug: doc.blogPostId?.slug ?? null,
+      linkedPostStatus: doc.blogPostId?.status ?? null,
+      isVisibleOnHome: Boolean(doc.isVisibleOnHome),
+      isFeatured: Boolean(doc.isFeatured),
+      displayOrder: doc.displayOrder ?? 0,
+      status: doc.status,
+      createdAt: new Date(doc.createdAt).toISOString(),
+      updatedAt: new Date(doc.updatedAt).toISOString(),
+    }));
+
+    const recentPosts: AdminPostDTO[] = recentPostDocs.map((doc) => ({
+      id: String(doc._id),
+      title: doc.title,
+      slug: doc.slug,
+      excerpt: doc.excerpt,
+      content: '',
+      coverImage: doc.coverImage ?? '',
+      coverImageAlt: doc.coverImageAlt ?? '',
+      tags: doc.tags ?? [],
+      readingTime: doc.readingTime ?? 1,
+      type: doc.type,
+      projectId: doc.projectId ? String(doc.projectId._id) : null,
+      linkedProjectTitle: doc.projectId?.title ?? null,
+      status: doc.status,
+      isVisibleOnHome: Boolean(doc.isVisibleOnHome),
+      seoTitle: doc.seoTitle ?? '',
+      seoDescription: doc.seoDescription ?? '',
+      publishedAt: doc.publishedAt ? new Date(doc.publishedAt).toISOString() : null,
+      createdAt: new Date(doc.createdAt).toISOString(),
+      updatedAt: new Date(doc.updatedAt).toISOString(),
+    }));
 
     return {
       dbConfigured: true,
@@ -239,8 +336,8 @@ export async function getAdminOverviewData(): Promise<AdminOverviewDTO> {
         caseStudies,
         blogPosts,
       },
-      recentProjects: projects.slice(0, 5),
-      recentPosts: posts.slice(0, 5),
+      recentProjects,
+      recentPosts,
     };
   } catch (error) {
     console.error('[admin-service] Failed loading overview:', error);

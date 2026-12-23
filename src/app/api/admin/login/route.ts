@@ -31,8 +31,23 @@ export async function POST(request: Request) {
     }
 
     if (!isAdminAuthConfigured()) {
+      const missing: string[] = [];
+      if (!process.env.ADMIN_EMAIL?.trim() && !process.env.ADMIN_USERNAME?.includes('@')) {
+        missing.push('ADMIN_EMAIL (or email ADMIN_USERNAME)');
+      }
+      if (!process.env.ADMIN_PASSWORD && !process.env.ADMIN_PASSWORD_HASH) {
+        missing.push('ADMIN_PASSWORD');
+      }
+      if (!process.env.ADMIN_SESSION_SECRET || process.env.ADMIN_SESSION_SECRET.trim().length < 16) {
+        missing.push('ADMIN_SESSION_SECRET (min 16 chars)');
+      }
       return NextResponse.json(
-        { error: 'Admin authentication is not configured on the server.' },
+        {
+          error:
+            missing.length > 0
+              ? `Admin login misconfigured. Missing: ${missing.join(', ')}.`
+              : 'Admin authentication is not configured on the server.',
+        },
         { status: 500 }
       );
     }

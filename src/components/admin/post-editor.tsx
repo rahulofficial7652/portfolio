@@ -17,7 +17,7 @@ import {
   Quote,
   Save,
 } from 'lucide-react';
-import type { AdminPostDTO, AdminProjectDTO } from '@/lib/admin-service';
+import type { AdminPostDTO, AdminProjectOptionDTO } from '@/lib/admin-service';
 import { calculateReadingTime, slugify } from '@/lib/content-utils';
 import { useToast } from '@/hooks/use-toast';
 
@@ -52,7 +52,7 @@ import { TagInput } from './tag-input';
 
 type PostEditorProps = {
   initialPost?: AdminPostDTO;
-  projects: AdminProjectDTO[];
+  projects: AdminProjectOptionDTO[];
   defaultProjectId?: string;
   defaultType?: 'BLOG' | 'PROJECT_CASE_STUDY';
 };

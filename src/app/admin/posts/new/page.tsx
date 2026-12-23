@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { AdminGuard } from '@/components/admin/admin-guard';
 import { DbUnconfiguredNotice } from '@/components/admin/db-unconfigured-notice';
 import { PostEditor } from '@/components/admin/post-editor';
-import { listAdminProjects } from '@/lib/admin-service';
+import { listAdminProjectOptions } from '@/lib/admin-service';
 import { requireAdmin } from '@/lib/auth';
 import { isMongoConfigured } from '@/lib/db';
 
@@ -28,7 +28,7 @@ export default async function NewAdminPostPage({ searchParams }: NewPostPageProp
   }
 
   const [projects, resolvedSearch] = await Promise.all([
-    listAdminProjects(),
+    listAdminProjectOptions(),
     searchParams,
   ]);
 

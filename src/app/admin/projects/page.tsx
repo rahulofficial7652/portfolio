@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { AdminGuard } from '@/components/admin/admin-guard';
 import { DbUnconfiguredNotice } from '@/components/admin/db-unconfigured-notice';
 import { ProjectsManager } from '@/components/admin/projects-manager';
-import { listAdminPosts, listAdminProjects } from '@/lib/admin-service';
+import { listAdminPostOptions, listAdminProjects } from '@/lib/admin-service';
 import { requireAdmin } from '@/lib/auth';
 import { isMongoConfigured } from '@/lib/db';
 
@@ -23,7 +23,7 @@ export default async function AdminProjectsPage() {
     );
   }
 
-  const [projects, posts] = await Promise.all([listAdminProjects(), listAdminPosts()]);
+  const [projects, posts] = await Promise.all([listAdminProjects(), listAdminPostOptions()]);
 
   return (
     <AdminGuard>

@@ -11,9 +11,6 @@ import {
   type AdminSession,
 } from './session';
 
-// Valid bcrypt hash used when email fails to avoid timing side channels.
-const DUMMY_BCRYPT_HASH = '$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy';
-
 function constantTimeStringEqual(a: string, b: string): boolean {
   const digestA = crypto.createHash('sha256').update(a).digest();
   const digestB = crypto.createHash('sha256').update(b).digest();
@@ -24,46 +21,52 @@ function looksLikeBcryptHash(value: string): boolean {
   return /^\$2[aby]\$\d{2}\$.{53}$/.test(value);
 }
 
+function getConfiguredPassword(): string | null {
+  const plain = process.env.ADMIN_PASSWORD;
+  if (plain && plain.length > 0) {
+    return plain;
+  }
+
+  const hashOrPlain = process.env.ADMIN_PASSWORD_HASH;
+  if (hashOrPlain && hashOrPlain.length > 0) {
+    return hashOrPlain;
+  }
+
+  return null;
+}
+
 /**
  * Checks whether all required admin authentication environment variables are configured.
  */
 export function isAdminAuthConfigured(): boolean {
   const hasEmail = Boolean(resolveConfiguredAdminEmail());
-  const hasSecret = Boolean(process.env.ADMIN_SESSION_SECRET?.trim() && process.env.ADMIN_SESSION_SECRET.trim().length >= 16);
-  const hash = process.env.ADMIN_PASSWORD_HASH?.trim();
-  const hasValidHash = Boolean(hash && looksLikeBcryptHash(hash));
-  const hasDevPassword = process.env.NODE_ENV !== 'production' && Boolean(process.env.ADMIN_PASSWORD);
+  const secret = process.env.ADMIN_SESSION_SECRET?.trim();
+  const hasSecret = Boolean(secret && secret.length >= 16);
+  const hasPassword = Boolean(getConfiguredPassword());
 
-  return hasEmail && hasSecret && (hasValidHash || hasDevPassword);
+  return hasEmail && hasSecret && hasPassword;
 }
 
 /**
- * Verifies admin email and password against environment configuration using
- * bcrypt (production + dev) or constant-time comparison (dev fallback only).
+ * Verifies admin email and password against .env using constant-time comparison
+ * for plain-text passwords (or bcrypt.compare if a bcrypt hash is configured).
  */
-export async function verifyAdminCredentials(email: string, password: string): Promise<AdminSession | null> {
+export async function verifyAdminCredentials(
+  email: string,
+  password: string
+): Promise<AdminSession | null> {
   const configuredEmail = resolveConfiguredAdminEmail();
+  const configuredPassword = getConfiguredPassword();
   const normalizedInputEmail = email.trim().toLowerCase();
 
-  if (!configuredEmail || !isAdminAuthConfigured()) {
+  if (!configuredEmail || !configuredPassword || !isAdminAuthConfigured()) {
     return null;
   }
 
   const emailMatches = constantTimeStringEqual(normalizedInputEmail, configuredEmail);
-  const configuredHash = process.env.ADMIN_PASSWORD_HASH?.trim();
-
-  let passwordMatches = false;
-
-  if (configuredHash && looksLikeBcryptHash(configuredHash)) {
-    passwordMatches = await bcrypt.compare(password, emailMatches ? configuredHash : DUMMY_BCRYPT_HASH);
-  } else if (process.env.NODE_ENV !== 'production' && process.env.ADMIN_PASSWORD) {
-    // Perform dummy bcrypt work on mismatched email, then constant-time compare in dev fallback.
-    await bcrypt.compare(password, DUMMY_BCRYPT_HASH);
-    passwordMatches = constantTimeStringEqual(password, process.env.ADMIN_PASSWORD);
-  } else {
-    await bcrypt.compare(password, DUMMY_BCRYPT_HASH);
-    passwordMatches = false;
-  }
+  const passwordMatches = looksLikeBcryptHash(configuredPassword)
+    ? await bcrypt.compare(password, configuredPassword)
+    : constantTimeStringEqual(password, configuredPassword);
 
   if (!emailMatches || !passwordMatches) {
     return null;
@@ -92,7 +95,8 @@ export async function requireAdmin(): Promise<AdminSession | null> {
  * Convenience helper for API routes returning a clean 401 response if unauthorized.
  */
 export async function requireAdminForApi(): Promise<
-  { session: AdminSession; errorResponse?: never } | { session?: never; errorResponse: NextResponse }
+  | { session: AdminSession; errorResponse?: never }
+  | { session?: never; errorResponse: NextResponse }
 > {
   const session = await requireAdmin();
   if (!session) {
