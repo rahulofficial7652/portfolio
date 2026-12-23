@@ -1,9 +1,21 @@
+import { cache } from 'react';
 import { connectDB, isMongoConfigured } from '@/lib/db';
 import { calculateReadingTime } from '@/lib/content-utils';
 import { DEFAULT_SITE_CONFIG, type DefaultSiteConfig } from '@/lib/seed-data';
 import { PostModel, type PostType } from '@/models/Post';
 import { ProjectModel } from '@/models/Project';
 import { SiteConfigModel } from '@/models/SiteConfig';
+
+const SITE_CONFIG_TTL_MS = 60_000;
+
+declare global {
+  // eslint-disable-next-line no-var
+  var _siteConfigCache: { value: DefaultSiteConfig; expiresAt: number } | undefined;
+}
+
+export function invalidateSiteConfigCache(): void {
+  globalThis._siteConfigCache = undefined;
+}
 
 export type SiteConfigDTO = DefaultSiteConfig;
 
@@ -90,12 +102,12 @@ export function mapSiteConfigDoc(doc: Partial<SiteConfigDTO> | null | undefined)
       : DEFAULT_SITE_CONFIG.skillCategories,
     experiences: Array.isArray(doc.experiences)
       ? doc.experiences.map((e) => ({
-          title: e.title,
-          issuer: e.issuer,
-          date: e.date,
-          description: e.description,
-          kind: e.kind === 'EDUCATION' ? 'EDUCATION' : 'EXPERIENCE',
-        }))
+        title: e.title,
+        issuer: e.issuer,
+        date: e.date,
+        description: e.description,
+        kind: e.kind === 'EDUCATION' ? 'EDUCATION' : 'EXPERIENCE',
+      }))
       : DEFAULT_SITE_CONFIG.experiences,
   };
 }
@@ -117,26 +129,36 @@ export async function ensureSiteConfigInitialized(): Promise<void> {
   );
 }
 
-export async function getSiteConfig(): Promise<SiteConfigDTO> {
+export const getSiteConfig = cache(async (): Promise<SiteConfigDTO> => {
   if (!isMongoConfigured()) {
     return DEFAULT_SITE_CONFIG;
+  }
+
+  const cached = globalThis._siteConfigCache;
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value;
   }
 
   try {
     await ensureSiteConfigInitialized();
     const config = await SiteConfigModel.findOne({ configKey: 'default' }).lean();
-    return mapSiteConfigDoc(config);
+    const mapped = mapSiteConfigDoc(config);
+    globalThis._siteConfigCache = {
+      value: mapped,
+      expiresAt: Date.now() + SITE_CONFIG_TTL_MS,
+    };
+    return mapped;
   } catch (error) {
     console.warn('[portfolio-service] Falling back to default site config:', error);
     return DEFAULT_SITE_CONFIG;
   }
-}
+});
 
-export async function getHomePageData(): Promise<{
+export const getHomePageData = cache(async (): Promise<{
   config: SiteConfigDTO;
   projects: PublicProjectDTO[];
   recentPosts: PublicPostSummaryDTO[];
-}> {
+}> => {
   if (!isMongoConfigured()) {
     return {
       config: DEFAULT_SITE_CONFIG,
@@ -147,36 +169,35 @@ export async function getHomePageData(): Promise<{
 
   try {
     await ensureSiteConfigInitialized();
-    const configDoc = await SiteConfigModel.findOne({ configKey: 'default' }).lean();
-    const config = mapSiteConfigDoc(configDoc);
+    const config = await getSiteConfig();
 
     const [projectDocs, postDocs] = await Promise.all([
       config.showProjectsSection
         ? ProjectModel.find({ status: 'PUBLISHED', isVisibleOnHome: true })
-            .sort({ displayOrder: 1, createdAt: -1 })
-            .limit(config.maxHomeProjects)
-            .populate<{ blogPostId: { _id: unknown; slug: string; title: string; status: string } | null }>(
-              'blogPostId',
-              'slug title status'
-            )
-            .lean()
+          .sort({ displayOrder: 1, createdAt: -1 })
+          .limit(config.maxHomeProjects)
+          .populate<{ blogPostId: { _id: unknown; slug: string; title: string; status: string } | null }>(
+            'blogPostId',
+            'slug title status'
+          )
+          .lean()
         : Promise.resolve([]),
       config.showRecentPostsSection
         ? PostModel.find({ status: 'PUBLISHED', isVisibleOnHome: true })
-            .select('-content')
-            .sort({ publishedAt: -1, createdAt: -1 })
-            .limit(config.maxHomePosts)
-            .populate<{
-              projectId: {
-                _id: unknown;
-                title: string;
-                slug: string;
-                liveDemoUrl: string;
-                githubUrl: string;
-                status: string;
-              } | null;
-            }>('projectId', 'title slug liveDemoUrl githubUrl status')
-            .lean()
+          .select('-content')
+          .sort({ publishedAt: -1, createdAt: -1 })
+          .limit(config.maxHomePosts)
+          .populate<{
+            projectId: {
+              _id: unknown;
+              title: string;
+              slug: string;
+              liveDemoUrl: string;
+              githubUrl: string;
+              status: string;
+            } | null;
+          }>('projectId', 'title slug liveDemoUrl githubUrl status')
+          .lean()
         : Promise.resolve([]),
     ]);
 
@@ -220,12 +241,12 @@ export async function getHomePageData(): Promise<{
         createdAt: new Date(post.createdAt).toISOString(),
         linkedProject: proj
           ? {
-              id: String(proj._id),
-              title: proj.title,
-              slug: proj.slug,
-              liveDemoUrl: proj.liveDemoUrl ?? '',
-              githubUrl: proj.githubUrl ?? '',
-            }
+            id: String(proj._id),
+            title: proj.title,
+            slug: proj.slug,
+            liveDemoUrl: proj.liveDemoUrl ?? '',
+            githubUrl: proj.githubUrl ?? '',
+          }
           : null,
       };
     });
@@ -233,13 +254,9 @@ export async function getHomePageData(): Promise<{
     return { config, projects, recentPosts };
   } catch (error) {
     console.warn('[portfolio-service] Database unavailable:', error);
-    return {
-      config: DEFAULT_SITE_CONFIG,
-      projects: [],
-      recentPosts: [],
-    };
+    return { config: DEFAULT_SITE_CONFIG, projects: [], recentPosts: [] };
   }
-}
+});
 
 export async function getPublishedPosts(filters?: {
   type?: PostType;
@@ -295,12 +312,12 @@ export async function getPublishedPosts(filters?: {
         createdAt: new Date(post.createdAt).toISOString(),
         linkedProject: proj
           ? {
-              id: String(proj._id),
-              title: proj.title,
-              slug: proj.slug,
-              liveDemoUrl: proj.liveDemoUrl ?? '',
-              githubUrl: proj.githubUrl ?? '',
-            }
+            id: String(proj._id),
+            title: proj.title,
+            slug: proj.slug,
+            liveDemoUrl: proj.liveDemoUrl ?? '',
+            githubUrl: proj.githubUrl ?? '',
+          }
           : null,
       };
     });
@@ -355,12 +372,12 @@ export async function getPublishedPostBySlug(slug: string): Promise<PublicPostDT
       createdAt: new Date(post.createdAt).toISOString(),
       linkedProject: proj
         ? {
-            id: String(proj._id),
-            title: proj.title,
-            slug: proj.slug,
-            liveDemoUrl: proj.liveDemoUrl ?? '',
-            githubUrl: proj.githubUrl ?? '',
-          }
+          id: String(proj._id),
+          title: proj.title,
+          slug: proj.slug,
+          liveDemoUrl: proj.liveDemoUrl ?? '',
+          githubUrl: proj.githubUrl ?? '',
+        }
         : null,
     };
   } catch (error) {

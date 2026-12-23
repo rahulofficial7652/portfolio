@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -19,7 +20,20 @@ import {
 import type { AdminPostDTO, AdminProjectDTO } from '@/lib/admin-service';
 import { calculateReadingTime, slugify } from '@/lib/content-utils';
 import { useToast } from '@/hooks/use-toast';
-import { MarkdownRenderer } from '@/components/markdown-renderer';
+
+const MarkdownRenderer = dynamic(
+  () => import('@/components/markdown-renderer').then((mod) => mod.MarkdownRenderer),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="space-y-3 animate-pulse">
+        <div className="h-6 w-2/3 rounded bg-muted" />
+        <div className="h-4 w-full rounded bg-muted" />
+        <div className="h-4 w-5/6 rounded bg-muted" />
+      </div>
+    ),
+  }
+);
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';

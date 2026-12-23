@@ -1,13 +1,15 @@
+import dynamic from 'next/dynamic';
 import Navbar from '@/components/sections/navbar';
 import Hero from '@/components/sections/hero';
-import About from '@/components/sections/about';
-import Skills from '@/components/sections/skills';
-import Projects from '@/components/sections/projects';
-import RecentPosts from '@/components/sections/recent-posts';
-import Achievements from '@/components/sections/achievements';
-import Contact from '@/components/sections/contact';
 import Footer from '@/components/footer';
 import { getHomePageData } from '@/lib/portfolio-service';
+
+const About = dynamic(() => import('@/components/sections/about'));
+const Projects = dynamic(() => import('@/components/sections/projects'));
+const RecentPosts = dynamic(() => import('@/components/sections/recent-posts'));
+const Skills = dynamic(() => import('@/components/sections/skills'));
+const Achievements = dynamic(() => import('@/components/sections/achievements'));
+const Contact = dynamic(() => import('@/components/sections/contact'));
 
 export const revalidate = 60;
 
