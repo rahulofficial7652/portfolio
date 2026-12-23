@@ -1,19 +1,11 @@
 import { connectDB, isMongoConfigured } from '@/lib/db';
 import { calculateReadingTime } from '@/lib/content-utils';
-import { DEFAULT_SITE_CONFIG, INITIAL_POSTS, INITIAL_PROJECTS } from '@/lib/seed-data';
+import { DEFAULT_SITE_CONFIG, type DefaultSiteConfig } from '@/lib/seed-data';
 import { PostModel, type PostType } from '@/models/Post';
 import { ProjectModel } from '@/models/Project';
 import { SiteConfigModel } from '@/models/SiteConfig';
 
-export type SiteConfigDTO = {
-  showProjectsSection: boolean;
-  showRecentPostsSection: boolean;
-  showSkillsSection: boolean;
-  showAchievementsSection: boolean;
-  showContactSection: boolean;
-  maxHomeProjects: number;
-  maxHomePosts: number;
-};
+export type SiteConfigDTO = DefaultSiteConfig;
 
 export type PublicProjectDTO = {
   id: string;
@@ -58,164 +50,71 @@ export type PublicPostDTO = PublicPostSummaryDTO & {
   content: string;
 };
 
+export function mapSiteConfigDoc(doc: Partial<SiteConfigDTO> | null | undefined): SiteConfigDTO {
+  if (!doc) {
+    return DEFAULT_SITE_CONFIG;
+  }
+
+  return {
+    showProjectsSection: doc.showProjectsSection ?? DEFAULT_SITE_CONFIG.showProjectsSection,
+    showRecentPostsSection: doc.showRecentPostsSection ?? DEFAULT_SITE_CONFIG.showRecentPostsSection,
+    showSkillsSection: doc.showSkillsSection ?? DEFAULT_SITE_CONFIG.showSkillsSection,
+    showAchievementsSection: doc.showAchievementsSection ?? DEFAULT_SITE_CONFIG.showAchievementsSection,
+    showContactSection: doc.showContactSection ?? DEFAULT_SITE_CONFIG.showContactSection,
+    maxHomeProjects: doc.maxHomeProjects ?? DEFAULT_SITE_CONFIG.maxHomeProjects,
+    maxHomePosts: doc.maxHomePosts ?? DEFAULT_SITE_CONFIG.maxHomePosts,
+
+    siteTitle: doc.siteTitle ?? DEFAULT_SITE_CONFIG.siteTitle,
+    siteDescription: doc.siteDescription ?? DEFAULT_SITE_CONFIG.siteDescription,
+    copyrightName: doc.copyrightName ?? DEFAULT_SITE_CONFIG.copyrightName,
+    profileName: doc.profileName ?? DEFAULT_SITE_CONFIG.profileName,
+    roleTitle: doc.roleTitle ?? DEFAULT_SITE_CONFIG.roleTitle,
+    heroBio: doc.heroBio ?? DEFAULT_SITE_CONFIG.heroBio,
+    profileImage: doc.profileImage ?? DEFAULT_SITE_CONFIG.profileImage,
+    resumeUrl: doc.resumeUrl ?? DEFAULT_SITE_CONFIG.resumeUrl,
+    aboutParagraphs: Array.isArray(doc.aboutParagraphs)
+      ? doc.aboutParagraphs
+      : DEFAULT_SITE_CONFIG.aboutParagraphs,
+
+    contactHeading: doc.contactHeading ?? DEFAULT_SITE_CONFIG.contactHeading,
+    contactSubheading: doc.contactSubheading ?? DEFAULT_SITE_CONFIG.contactSubheading,
+    contactEmail: doc.contactEmail ?? DEFAULT_SITE_CONFIG.contactEmail,
+    githubUrl: doc.githubUrl ?? DEFAULT_SITE_CONFIG.githubUrl,
+    linkedinUrl: doc.linkedinUrl ?? DEFAULT_SITE_CONFIG.linkedinUrl,
+    instagramUrl: doc.instagramUrl ?? DEFAULT_SITE_CONFIG.instagramUrl,
+    instagramHandle: doc.instagramHandle ?? DEFAULT_SITE_CONFIG.instagramHandle,
+    twitterUrl: doc.twitterUrl ?? DEFAULT_SITE_CONFIG.twitterUrl,
+
+    skillCategories: Array.isArray(doc.skillCategories)
+      ? doc.skillCategories.map((c) => ({ name: c.name, skills: c.skills ?? [] }))
+      : DEFAULT_SITE_CONFIG.skillCategories,
+    experiences: Array.isArray(doc.experiences)
+      ? doc.experiences.map((e) => ({
+          title: e.title,
+          issuer: e.issuer,
+          date: e.date,
+          description: e.description,
+          kind: e.kind === 'EDUCATION' ? 'EDUCATION' : 'EXPERIENCE',
+        }))
+      : DEFAULT_SITE_CONFIG.experiences,
+  };
+}
+
 /**
- * Seeds MongoDB exactly once when both Projects and Posts collections are empty
- * and SiteConfig.hasSeeded is false. Safe against concurrent requests.
+ * Ensures the singleton SiteConfig document exists in MongoDB.
+ * Does NOT insert any dummy projects or dummy blog posts.
  */
-export async function ensureInitialSeed(): Promise<void> {
+export async function ensureSiteConfigInitialized(): Promise<void> {
   if (!isMongoConfigured()) {
     return;
   }
 
   await connectDB();
-
-  let config = await SiteConfigModel.findOne({ configKey: 'default' });
-  if (!config) {
-    config = await SiteConfigModel.findOneAndUpdate(
-      { configKey: 'default' },
-      { $setOnInsert: { ...DEFAULT_SITE_CONFIG, configKey: 'default', hasSeeded: false } },
-      { new: true, upsert: true }
-    );
-  }
-
-  if (config?.hasSeeded) {
-    return;
-  }
-
-  // Atomically claim the seed lock so parallel cold starts do not double-insert.
-  const claimed = await SiteConfigModel.findOneAndUpdate(
-    { configKey: 'default', hasSeeded: false },
-    { $set: { hasSeeded: true } },
-    { new: true }
+  await SiteConfigModel.findOneAndUpdate(
+    { configKey: 'default' },
+    { $setOnInsert: { ...DEFAULT_SITE_CONFIG, configKey: 'default', hasSeeded: true } },
+    { new: true, upsert: true }
   );
-
-  if (!claimed) {
-    return;
-  }
-
-  const [existingProjectsCount, existingPostsCount] = await Promise.all([
-    ProjectModel.countDocuments(),
-    PostModel.countDocuments(),
-  ]);
-
-  if (existingProjectsCount > 0 || existingPostsCount > 0) {
-    return;
-  }
-
-  const projectSlugToId = new Map<string, string>();
-
-  for (const projectData of INITIAL_PROJECTS) {
-    const created = await ProjectModel.create({
-      title: projectData.title,
-      slug: projectData.slug,
-      shortDescription: projectData.shortDescription,
-      techStack: projectData.techStack,
-      liveDemoUrl: projectData.liveDemoUrl,
-      githubUrl: projectData.githubUrl,
-      coverImage: projectData.coverImage,
-      aiHint: projectData.aiHint,
-      isVisibleOnHome: projectData.isVisibleOnHome,
-      isFeatured: projectData.isFeatured,
-      displayOrder: projectData.displayOrder,
-      status: projectData.status,
-    });
-    projectSlugToId.set(created.slug, created._id.toString());
-  }
-
-  for (const postData of INITIAL_POSTS) {
-    const { linkedProjectSlug, ...docFields } = postData;
-    const projectId = linkedProjectSlug ? projectSlugToId.get(linkedProjectSlug) ?? null : null;
-
-    const createdPost = await PostModel.create({
-      ...docFields,
-      projectId,
-      publishedAt: postData.publishedAt ? new Date(postData.publishedAt) : new Date(),
-      readingTime: calculateReadingTime(postData.content),
-    });
-
-    if (projectId) {
-      await ProjectModel.findByIdAndUpdate(projectId, {
-        $set: { blogPostId: createdPost._id },
-      });
-    }
-  }
-}
-
-function getFallbackProjects(): PublicProjectDTO[] {
-  return INITIAL_PROJECTS.filter((p) => p.status === 'PUBLISHED' && p.isVisibleOnHome)
-    .sort((a, b) => a.displayOrder - b.displayOrder)
-    .map((project, index) => {
-      const linkedPost = project.linkedPostSlug
-        ? INITIAL_POSTS.find(
-            (post) => post.slug === project.linkedPostSlug && post.status === 'PUBLISHED'
-          )
-        : undefined;
-
-      return {
-        id: `seed-project-${index + 1}`,
-        title: project.title,
-        slug: project.slug,
-        shortDescription: project.shortDescription,
-        techStack: project.techStack,
-        liveDemoUrl: project.liveDemoUrl,
-        githubUrl: project.githubUrl,
-        coverImage: project.coverImage,
-        aiHint: project.aiHint,
-        isFeatured: project.isFeatured,
-        displayOrder: project.displayOrder,
-        linkedBlogSlug: linkedPost?.slug ?? null,
-        linkedBlogTitle: linkedPost?.title ?? null,
-      };
-    });
-}
-
-function getFallbackPostSummaries(): PublicPostSummaryDTO[] {
-  return INITIAL_POSTS.filter((p) => p.status === 'PUBLISHED')
-    .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
-    .map((post, index) => {
-      const linkedProject = post.linkedProjectSlug
-        ? INITIAL_PROJECTS.find(
-            (proj) => proj.slug === post.linkedProjectSlug && proj.status === 'PUBLISHED'
-          )
-        : undefined;
-
-      return {
-        id: `seed-post-${index + 1}`,
-        title: post.title,
-        slug: post.slug,
-        excerpt: post.excerpt,
-        coverImage: post.coverImage,
-        coverImageAlt: post.coverImageAlt,
-        tags: post.tags,
-        readingTime: calculateReadingTime(post.content),
-        type: post.type,
-        seoTitle: post.seoTitle,
-        seoDescription: post.seoDescription,
-        publishedAt: post.publishedAt,
-        createdAt: post.publishedAt,
-        linkedProject: linkedProject
-          ? {
-              id: `seed-project-${linkedProject.slug}`,
-              title: linkedProject.title,
-              slug: linkedProject.slug,
-              liveDemoUrl: linkedProject.liveDemoUrl,
-              githubUrl: linkedProject.githubUrl,
-            }
-          : null,
-      };
-    });
-}
-
-function getFallbackPostBySlug(slug: string): PublicPostDTO | null {
-  const index = INITIAL_POSTS.findIndex((p) => p.status === 'PUBLISHED' && p.slug === slug);
-  if (index === -1) return null;
-  const post = INITIAL_POSTS[index];
-  const summary = getFallbackPostSummaries().find((item) => item.slug === slug);
-  if (!summary) return null;
-  return {
-    ...summary,
-    content: post.content,
-  };
 }
 
 export async function getSiteConfig(): Promise<SiteConfigDTO> {
@@ -224,21 +123,9 @@ export async function getSiteConfig(): Promise<SiteConfigDTO> {
   }
 
   try {
-    await ensureInitialSeed();
+    await ensureSiteConfigInitialized();
     const config = await SiteConfigModel.findOne({ configKey: 'default' }).lean();
-    if (!config) {
-      return DEFAULT_SITE_CONFIG;
-    }
-
-    return {
-      showProjectsSection: config.showProjectsSection,
-      showRecentPostsSection: config.showRecentPostsSection,
-      showSkillsSection: config.showSkillsSection,
-      showAchievementsSection: config.showAchievementsSection,
-      showContactSection: config.showContactSection,
-      maxHomeProjects: config.maxHomeProjects,
-      maxHomePosts: config.maxHomePosts,
-    };
+    return mapSiteConfigDoc(config);
   } catch (error) {
     console.warn('[portfolio-service] Falling back to default site config:', error);
     return DEFAULT_SITE_CONFIG;
@@ -249,31 +136,19 @@ export async function getHomePageData(): Promise<{
   config: SiteConfigDTO;
   projects: PublicProjectDTO[];
   recentPosts: PublicPostSummaryDTO[];
-  usingFallback: boolean;
 }> {
   if (!isMongoConfigured()) {
     return {
       config: DEFAULT_SITE_CONFIG,
-      projects: getFallbackProjects().slice(0, DEFAULT_SITE_CONFIG.maxHomeProjects),
-      recentPosts: getFallbackPostSummaries().slice(0, DEFAULT_SITE_CONFIG.maxHomePosts),
-      usingFallback: true,
+      projects: [],
+      recentPosts: [],
     };
   }
 
   try {
-    await ensureInitialSeed();
+    await ensureSiteConfigInitialized();
     const configDoc = await SiteConfigModel.findOne({ configKey: 'default' }).lean();
-    const config: SiteConfigDTO = configDoc
-      ? {
-          showProjectsSection: configDoc.showProjectsSection,
-          showRecentPostsSection: configDoc.showRecentPostsSection,
-          showSkillsSection: configDoc.showSkillsSection,
-          showAchievementsSection: configDoc.showAchievementsSection,
-          showContactSection: configDoc.showContactSection,
-          maxHomeProjects: configDoc.maxHomeProjects,
-          maxHomePosts: configDoc.maxHomePosts,
-        }
-      : DEFAULT_SITE_CONFIG;
+    const config = mapSiteConfigDoc(configDoc);
 
     const [projectDocs, postDocs] = await Promise.all([
       config.showProjectsSection
@@ -355,14 +230,13 @@ export async function getHomePageData(): Promise<{
       };
     });
 
-    return { config, projects, recentPosts, usingFallback: false };
+    return { config, projects, recentPosts };
   } catch (error) {
-    console.warn('[portfolio-service] Database unavailable, using fallback data:', error);
+    console.warn('[portfolio-service] Database unavailable:', error);
     return {
       config: DEFAULT_SITE_CONFIG,
-      projects: getFallbackProjects().slice(0, DEFAULT_SITE_CONFIG.maxHomeProjects),
-      recentPosts: getFallbackPostSummaries().slice(0, DEFAULT_SITE_CONFIG.maxHomePosts),
-      usingFallback: true,
+      projects: [],
+      recentPosts: [],
     };
   }
 }
@@ -370,25 +244,13 @@ export async function getHomePageData(): Promise<{
 export async function getPublishedPosts(filters?: {
   type?: PostType;
   tag?: string;
-}): Promise<{ posts: PublicPostSummaryDTO[]; allTags: string[]; usingFallback: boolean }> {
+}): Promise<{ posts: PublicPostSummaryDTO[]; allTags: string[] }> {
   if (!isMongoConfigured()) {
-    const all = getFallbackPostSummaries();
-    const allTags = Array.from(new Set(all.flatMap((p) => p.tags))).sort();
-    const filtered = all.filter((post) => {
-      if (filters?.type && post.type !== filters.type) return false;
-      if (
-        filters?.tag &&
-        !post.tags.some((t) => t.toLowerCase() === filters.tag?.toLowerCase())
-      ) {
-        return false;
-      }
-      return true;
-    });
-    return { posts: filtered, allTags, usingFallback: true };
+    return { posts: [], allTags: [] };
   }
 
   try {
-    await ensureInitialSeed();
+    await ensureSiteConfigInitialized();
     const query: Record<string, unknown> = { status: 'PUBLISHED' };
     if (filters?.type) {
       query.type = filters.type;
@@ -444,28 +306,19 @@ export async function getPublishedPosts(filters?: {
     });
 
     const allTags = (tagAggregation as string[]).filter(Boolean).sort();
-    return { posts, allTags, usingFallback: false };
+    return { posts, allTags };
   } catch (error) {
-    console.warn('[portfolio-service] Failed loading published posts, using fallback:', error);
-    const all = getFallbackPostSummaries();
-    return {
-      posts: all,
-      allTags: Array.from(new Set(all.flatMap((p) => p.tags))).sort(),
-      usingFallback: true,
-    };
+    console.warn('[portfolio-service] Failed loading published posts:', error);
+    return { posts: [], allTags: [] };
   }
 }
 
 export async function getPublishedPostBySlug(slug: string): Promise<PublicPostDTO | null> {
   const cleanSlug = slug.trim().toLowerCase();
-  if (!cleanSlug) return null;
-
-  if (!isMongoConfigured()) {
-    return getFallbackPostBySlug(cleanSlug);
-  }
+  if (!cleanSlug || !isMongoConfigured()) return null;
 
   try {
-    await ensureInitialSeed();
+    await ensureSiteConfigInitialized();
     const post = await PostModel.findOne({ slug: cleanSlug, status: 'PUBLISHED' })
       .populate<{
         projectId: {
@@ -511,8 +364,8 @@ export async function getPublishedPostBySlug(slug: string): Promise<PublicPostDT
         : null,
     };
   } catch (error) {
-    console.warn('[portfolio-service] Failed loading post by slug, checking fallback:', error);
-    return getFallbackPostBySlug(cleanSlug);
+    console.warn('[portfolio-service] Failed loading post by slug:', error);
+    return null;
   }
 }
 

@@ -11,7 +11,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { getPublishedPosts } from '@/lib/portfolio-service';
 import type { PostType } from '@/models/Post';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: 'Engineering Blog & Case Studies | Rahul',

@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { getPublishedPostBySlug } from '@/lib/portfolio-service';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 60;
 
 type BlogPostDetailPageProps = {
   params: Promise<{ slug: string }>;

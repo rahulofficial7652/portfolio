@@ -3,7 +3,9 @@ import { getAdminSiteConfig } from '@/lib/admin-service';
 import { handleApiError } from '@/lib/api-utils';
 import { requireAdminForApi } from '@/lib/auth';
 import { connectDB } from '@/lib/db';
+import { mapSiteConfigDoc } from '@/lib/portfolio-service';
 import { revalidatePublicRoutes } from '@/lib/revalidate';
+import { DEFAULT_SITE_CONFIG } from '@/lib/seed-data';
 import { siteConfigUpdateSchema } from '@/lib/validations/settings';
 import { SiteConfigModel } from '@/models/SiteConfig';
 
@@ -28,30 +30,27 @@ async function updateSettings(request: Request) {
     const body = await request.json();
     const parsed = siteConfigUpdateSchema.parse(body);
 
+    const setOnInsert: Record<string, unknown> = {
+      ...DEFAULT_SITE_CONFIG,
+      configKey: 'default',
+      hasSeeded: true,
+    };
+    // Avoid MongoDB conflict when a field is in both $set and $setOnInsert
+    for (const key of Object.keys(parsed)) {
+      delete setOnInsert[key];
+    }
+
     const updated = await SiteConfigModel.findOneAndUpdate(
       { configKey: 'default' },
-      { $set: parsed, $setOnInsert: { configKey: 'default' } },
+      { $set: parsed, $setOnInsert: setOnInsert },
       { new: true, upsert: true, runValidators: true }
     ).lean();
 
     revalidatePublicRoutes();
 
-    return NextResponse.json(
-      {
-        config: {
-          showProjectsSection: updated.showProjectsSection,
-          showRecentPostsSection: updated.showRecentPostsSection,
-          showSkillsSection: updated.showSkillsSection,
-          showAchievementsSection: updated.showAchievementsSection,
-          showContactSection: updated.showContactSection,
-          maxHomeProjects: updated.maxHomeProjects,
-          maxHomePosts: updated.maxHomePosts,
-        },
-      },
-      { status: 200 }
-    );
+    return NextResponse.json({ config: mapSiteConfigDoc(updated) }, { status: 200 });
   } catch (error) {
-    return handleApiError(error, 'PUT /api/admin/settings');
+    return handleApiError(error, 'PATCH /api/admin/settings');
   }
 }
 

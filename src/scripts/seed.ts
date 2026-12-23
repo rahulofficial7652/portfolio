@@ -1,18 +1,18 @@
 import { loadEnvConfig } from '@next/env';
 import mongoose from 'mongoose';
 import { connectDB } from '@/lib/db';
-import { ensureInitialSeed } from '@/lib/portfolio-service';
+import { ensureSiteConfigInitialized } from '@/lib/portfolio-service';
 
 async function main() {
   loadEnvConfig(process.cwd());
   await connectDB();
-  await ensureInitialSeed();
-  console.log('Seed completed (idempotent).');
+  await ensureSiteConfigInitialized();
+  console.log('SiteConfig initialized (no dummy projects/posts created).');
 }
 
 main()
   .catch((error) => {
-    console.error('Seed failed:', error);
+    console.error('Initialization failed:', error);
     process.exitCode = 1;
   })
   .finally(async () => {

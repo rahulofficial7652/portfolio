@@ -9,24 +9,46 @@ import Contact from '@/components/sections/contact';
 import Footer from '@/components/footer';
 import { getHomePageData } from '@/lib/portfolio-service';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 60;
 
 export default async function Home() {
   const { config, projects, recentPosts } = await getHomePageData();
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <Navbar />
+      <Navbar brandName={config.profileName} />
       <main className="flex flex-col mx-auto w-full max-w-full">
-        <Hero />
-        <About />
+        <Hero
+          name={config.profileName}
+          roleTitle={config.roleTitle}
+          bio={config.heroBio}
+          profileImage={config.profileImage}
+          resumeUrl={config.resumeUrl}
+        />
+        <About paragraphs={config.aboutParagraphs} />
         {config.showProjectsSection ? <Projects projects={projects} /> : null}
         {config.showRecentPostsSection ? <RecentPosts posts={recentPosts} /> : null}
-        {config.showSkillsSection ? <Skills /> : null}
-        {config.showAchievementsSection ? <Achievements /> : null}
-        {config.showContactSection ? <Contact /> : null}
+        {config.showSkillsSection ? <Skills categories={config.skillCategories} /> : null}
+        {config.showAchievementsSection ? <Achievements items={config.experiences} /> : null}
+        {config.showContactSection ? (
+          <Contact
+            heading={config.contactHeading}
+            subheading={config.contactSubheading}
+            email={config.contactEmail}
+            githubUrl={config.githubUrl}
+            linkedinUrl={config.linkedinUrl}
+            instagramUrl={config.instagramUrl}
+            instagramHandle={config.instagramHandle}
+            twitterUrl={config.twitterUrl}
+          />
+        ) : null}
       </main>
-      <Footer />
+      <Footer
+        copyrightName={config.copyrightName}
+        email={config.contactEmail}
+        githubUrl={config.githubUrl}
+        linkedinUrl={config.linkedinUrl}
+      />
     </div>
   );
 }

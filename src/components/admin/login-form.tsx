@@ -50,12 +50,14 @@ export function AdminLoginForm() {
   }
 
   return (
-    <Card className="w-full max-w-md border-border shadow-xl">
+    <Card className="w-full max-w-md border-indigo-500/30 bg-card/90 shadow-2xl shadow-indigo-500/10 backdrop-blur">
       <CardHeader className="space-y-2 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <ShieldCheck className="h-6 w-6" />
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-white shadow-lg shadow-indigo-500/30">
+          <ShieldCheck className="h-7 w-7" />
         </div>
-        <CardTitle className="font-headline text-2xl">Admin Access</CardTitle>
+        <CardTitle className="font-headline text-2xl bg-gradient-to-r from-indigo-400 via-violet-400 to-cyan-400 bg-clip-text text-transparent">
+          Admin Access
+        </CardTitle>
         <CardDescription>
           Sign in with your administrator credentials to manage projects, posts, and site settings.
         </CardDescription>
@@ -110,7 +112,11 @@ export function AdminLoginForm() {
             </div>
           </div>
 
-          <Button type="submit" className="w-full" disabled={isSubmitting}>
+          <Button
+            type="submit"
+            className="w-full bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 text-white hover:opacity-90 shadow-md shadow-indigo-500/25"
+            disabled={isSubmitting}
+          >
             <Lock className="mr-2 h-4 w-4" />
             {isSubmitting ? 'Signing in...' : 'Sign In'}
           </Button>

@@ -2,29 +2,40 @@
 
 import { useState, useEffect } from 'react';
 
-export function useScrollSpy(ids: string[], options: IntersectionObserverInit = { rootMargin: '0% 0% -50% 0%' }) {
+const DEFAULT_ROOT_MARGIN = '0% 0% -50% 0%';
+
+export function useScrollSpy(
+  ids: readonly string[],
+  rootMargin: string = DEFAULT_ROOT_MARGIN
+) {
   const [activeId, setActiveId] = useState<string | null>(null);
+  const idsKey = ids.join('|');
 
   useEffect(() => {
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          setActiveId(entry.target.id);
-        }
-      });
-    }, options);
+    const idList = idsKey.split('|').filter(Boolean);
+    if (idList.length === 0) return;
 
-    const elements = ids.map((id) => document.getElementById(id)).filter(Boolean);
-    elements.forEach((el) => {
-      if (el) observer.observe(el);
-    });
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            setActiveId(entry.target.id);
+          }
+        });
+      },
+      { rootMargin }
+    );
+
+    const elements = idList
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => Boolean(el));
+
+    elements.forEach((el) => observer.observe(el));
 
     return () => {
-      elements.forEach((el) => {
-        if (el) observer.unobserve(el);
-      });
+      observer.disconnect();
     };
-  }, [ids, options]);
+  }, [idsKey, rootMargin]);
 
   return activeId;
 }

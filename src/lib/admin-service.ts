@@ -1,6 +1,10 @@
 import { connectDB, isMongoConfigured } from '@/lib/db';
 import { calculateReadingTime } from '@/lib/content-utils';
-import { ensureInitialSeed, type SiteConfigDTO } from '@/lib/portfolio-service';
+import {
+  ensureSiteConfigInitialized,
+  mapSiteConfigDoc,
+  type SiteConfigDTO,
+} from '@/lib/portfolio-service';
 import { DEFAULT_SITE_CONFIG } from '@/lib/seed-data';
 import { PostModel, type PostStatus, type PostType } from '@/models/Post';
 import { ProjectModel, type ProjectStatus } from '@/models/Project';
@@ -67,7 +71,7 @@ export type AdminOverviewDTO = {
 
 export async function listAdminProjects(): Promise<AdminProjectDTO[]> {
   await connectDB();
-  await ensureInitialSeed();
+  await ensureSiteConfigInitialized();
 
   const docs = await ProjectModel.find()
     .sort({ displayOrder: 1, createdAt: -1 })
@@ -105,7 +109,7 @@ export async function listAdminPosts(filters?: {
   status?: PostStatus;
 }): Promise<AdminPostDTO[]> {
   await connectDB();
-  await ensureInitialSeed();
+  await ensureSiteConfigInitialized();
 
   const query: Record<string, unknown> = {};
   if (filters?.type) query.type = filters.type;
@@ -172,22 +176,14 @@ export async function getAdminPostById(id: string): Promise<AdminPostDTO | null>
 
 export async function getAdminSiteConfig(): Promise<SiteConfigDTO> {
   await connectDB();
-  await ensureInitialSeed();
+  await ensureSiteConfigInitialized();
   const doc = await SiteConfigModel.findOneAndUpdate(
     { configKey: 'default' },
-    { $setOnInsert: { ...DEFAULT_SITE_CONFIG, configKey: 'default' } },
+    { $setOnInsert: { ...DEFAULT_SITE_CONFIG, configKey: 'default', hasSeeded: true } },
     { new: true, upsert: true }
   ).lean();
 
-  return {
-    showProjectsSection: doc.showProjectsSection,
-    showRecentPostsSection: doc.showRecentPostsSection,
-    showSkillsSection: doc.showSkillsSection,
-    showAchievementsSection: doc.showAchievementsSection,
-    showContactSection: doc.showContactSection,
-    maxHomeProjects: doc.maxHomeProjects,
-    maxHomePosts: doc.maxHomePosts,
-  };
+  return mapSiteConfigDoc(doc);
 }
 
 export async function getAdminOverviewData(): Promise<AdminOverviewDTO> {
@@ -210,7 +206,7 @@ export async function getAdminOverviewData(): Promise<AdminOverviewDTO> {
 
   try {
     await connectDB();
-    await ensureInitialSeed();
+    await ensureSiteConfigInitialized();
 
     const [
       publishedProjects,

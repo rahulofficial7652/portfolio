@@ -34,16 +34,28 @@ export async function connectDB(): Promise<Mongoose> {
     throw new Error('MONGODB_URI environment variable is not configured.');
   }
 
-  if (cached.conn) {
+  // Reuse active connection if still connected
+  if (cached.conn && mongoose.connection.readyState === 1) {
     return cached.conn;
   }
 
+  // Reset cache if connection dropped
+  if (mongoose.connection.readyState === 0) {
+    cached.conn = null;
+    cached.promise = null;
+  }
+
   if (!cached.promise) {
+    const dbName = process.env.MONGODB_DB_NAME?.trim() || undefined;
     cached.promise = mongoose
       .connect(uri, {
+        dbName,
         bufferCommands: false,
         maxPoolSize: 10,
+        minPoolSize: 0,
         serverSelectionTimeoutMS: 5000,
+        connectTimeoutMS: 5000,
+        socketTimeoutMS: 10000,
       })
       .then((instance) => instance);
   }
@@ -51,6 +63,7 @@ export async function connectDB(): Promise<Mongoose> {
   try {
     cached.conn = await cached.promise;
   } catch (error) {
+    cached.conn = null;
     cached.promise = null;
     throw error;
   }

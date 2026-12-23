@@ -15,9 +15,20 @@ type SettingsFormProps = {
   initialConfig: SiteConfigDTO;
 };
 
+type SectionTogglesState = Pick<
+  SiteConfigDTO,
+  | 'showProjectsSection'
+  | 'showRecentPostsSection'
+  | 'showSkillsSection'
+  | 'showAchievementsSection'
+  | 'showContactSection'
+  | 'maxHomeProjects'
+  | 'maxHomePosts'
+>;
+
 const SECTION_TOGGLES: Array<{
   key: keyof Pick<
-    SiteConfigDTO,
+    SectionTogglesState,
     | 'showProjectsSection'
     | 'showRecentPostsSection'
     | 'showSkillsSection'
@@ -50,14 +61,22 @@ const SECTION_TOGGLES: Array<{
   {
     key: 'showContactSection',
     label: 'Contact Section',
-    description: 'Show the contact details and Resend-powered inquiry form.',
+    description: 'Show the contact details and inquiry form.',
   },
 ];
 
 export function SettingsForm({ initialConfig }: SettingsFormProps) {
   const router = useRouter();
   const { toast } = useToast();
-  const [config, setConfig] = useState<SiteConfigDTO>(initialConfig);
+  const [config, setConfig] = useState<SectionTogglesState>({
+    showProjectsSection: initialConfig.showProjectsSection,
+    showRecentPostsSection: initialConfig.showRecentPostsSection,
+    showSkillsSection: initialConfig.showSkillsSection,
+    showAchievementsSection: initialConfig.showAchievementsSection,
+    showContactSection: initialConfig.showContactSection,
+    maxHomeProjects: initialConfig.maxHomeProjects,
+    maxHomePosts: initialConfig.maxHomePosts,
+  });
   const [isSaving, setIsSaving] = useState(false);
 
   async function handleSubmit(event: React.FormEvent) {
@@ -66,7 +85,7 @@ export function SettingsForm({ initialConfig }: SettingsFormProps) {
 
     try {
       const response = await fetch('/api/admin/settings', {
-        method: 'PUT',
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(config),
       });
@@ -79,10 +98,6 @@ export function SettingsForm({ initialConfig }: SettingsFormProps) {
           variant: 'destructive',
         });
         return;
-      }
-
-      if (data.config) {
-        setConfig(data.config);
       }
 
       toast({
@@ -104,19 +119,19 @@ export function SettingsForm({ initialConfig }: SettingsFormProps) {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <h1 className="font-headline text-3xl font-bold tracking-tight">Homepage Controls</h1>
+        <h1 className="font-headline text-3xl font-bold tracking-tight bg-gradient-to-r from-cyan-400 to-indigo-400 bg-clip-text text-transparent">
+          Homepage Controls
+        </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Control which sections render on your public portfolio and how many items appear.
         </p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        <Card>
+        <Card className="border-cyan-500/20">
           <CardHeader>
             <CardTitle className="font-headline text-xl">Section Visibility</CardTitle>
-            <CardDescription>
-              Toggle individual homepage sections on or off instantly.
-            </CardDescription>
+            <CardDescription>Toggle individual homepage sections on or off instantly.</CardDescription>
           </CardHeader>
           <CardContent className="divide-y divide-border">
             {SECTION_TOGGLES.map((item) => (
@@ -187,7 +202,11 @@ export function SettingsForm({ initialConfig }: SettingsFormProps) {
         </Card>
 
         <div className="flex justify-end">
-          <Button type="submit" disabled={isSaving}>
+          <Button
+            type="submit"
+            disabled={isSaving}
+            className="bg-gradient-to-r from-indigo-600 to-cyan-600 text-white hover:opacity-90"
+          >
             <Save className="mr-2 h-4 w-4" />
             {isSaving ? 'Saving...' : 'Save Settings'}
           </Button>
