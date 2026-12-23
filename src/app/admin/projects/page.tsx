@@ -1,0 +1,33 @@
+import React from 'react';
+import { redirect } from 'next/navigation';
+import { AdminGuard } from '@/components/admin/admin-guard';
+import { DbUnconfiguredNotice } from '@/components/admin/db-unconfigured-notice';
+import { ProjectsManager } from '@/components/admin/projects-manager';
+import { listAdminPosts, listAdminProjects } from '@/lib/admin-service';
+import { requireAdmin } from '@/lib/auth';
+import { isMongoConfigured } from '@/lib/db';
+
+export const dynamic = 'force-dynamic';
+
+export default async function AdminProjectsPage() {
+  const session = await requireAdmin();
+  if (!session) {
+    redirect('/admin/login');
+  }
+
+  if (!isMongoConfigured()) {
+    return (
+      <AdminGuard>
+        <DbUnconfiguredNotice resource="manage projects" />
+      </AdminGuard>
+    );
+  }
+
+  const [projects, posts] = await Promise.all([listAdminProjects(), listAdminPosts()]);
+
+  return (
+    <AdminGuard>
+      <ProjectsManager initialProjects={projects} availablePosts={posts} />
+    </AdminGuard>
+  );
+}

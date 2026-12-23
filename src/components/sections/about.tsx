@@ -42,7 +42,7 @@ const About = () => {
               </p>
 
               <p className="text-base sm:text-lg text-muted-foreground leading-relaxed text-justify">
-                Lately, I've been working on some cool projects like a
+                Lately, I&apos;ve been working on some cool projects like a
                 Multi-Tenant ID Card SaaS platform (handling secure data
                 isolation for vendors and admins) and an e-commerce platform. I
                 use <b>Next.js</b> when I need to handle the full-stack side of

@@ -2,44 +2,64 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Menu, X, Code2 } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { Menu, Code2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useScrollSpy } from '@/hooks/use-scroll-spy';
 
-const NAV_LINKS = [
-  { href: 'home', label: 'Home' },
-  { href: 'about', label: 'About' },
-  { href: 'skills', label: 'Skills' },
-  { href: 'projects', label: 'Projects' },
-  { href: 'experience', label: 'Experience' },
-  { href: 'contact', label: 'Contact' },
+const SECTION_LINKS = [
+  { id: 'home', label: 'Home' },
+  { id: 'about', label: 'About' },
+  { id: 'projects', label: 'Projects' },
+  { id: 'skills', label: 'Skills' },
+  { id: 'experience', label: 'Experience' },
+  { id: 'contact', label: 'Contact' },
 ];
 
 export default function Navbar() {
+  const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
   const isMobile = useIsMobile();
-  const activeSection = useScrollSpy(NAV_LINKS.map(link => link.href));
+  const activeSection = useScrollSpy(SECTION_LINKS.map((link) => link.id));
+
+  const isBlogPage = pathname.startsWith('/blog');
 
   const NavItems = () => (
     <>
-      {NAV_LINKS.map((link) => (
-        <Button key={link.href} variant="ghost" asChild>
-          <Link
-            href={`#${link.href}`}
-            className={`capitalize transition-colors ${
-              activeSection === link.href
-                ? 'text-primary font-semibold'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-            onClick={() => setIsOpen(false)}
-          >
-            {link.label}
-          </Link>
-        </Button>
-      ))}
+      {SECTION_LINKS.map((link) => {
+        const isActive = !isBlogPage && activeSection === link.id;
+        return (
+          <Button key={link.id} variant="ghost" asChild>
+            <Link
+              href={`/#${link.id}`}
+              className={`capitalize transition-colors ${
+                isActive
+                  ? 'text-primary font-semibold'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+              onClick={() => setIsOpen(false)}
+            >
+              {link.label}
+            </Link>
+          </Button>
+        );
+      })}
+      <Button variant="ghost" asChild>
+        <Link
+          href="/blog"
+          className={`transition-colors ${
+            isBlogPage
+              ? 'text-primary font-semibold'
+              : 'text-muted-foreground hover:text-foreground'
+          }`}
+          onClick={() => setIsOpen(false)}
+        >
+          Blog
+        </Link>
+      </Button>
     </>
   );
 
@@ -66,9 +86,9 @@ export default function Navbar() {
                 </Button>
               </SheetTrigger>
               <SheetContent side="right" className="w-[300px] sm:w-[400px]">
-                 <Link href="/" className="flex items-center gap-2 mb-8">
-                    <Code2 className="h-6 w-6 sm:h-8 sm:w-8 text-primary" />
-                    <span className="text-lg sm:text-xl font-bold font-headline">Rahul</span>
+                <Link href="/" className="flex items-center gap-2 mb-8">
+                  <Code2 className="h-6 w-6 sm:h-8 sm:w-8 text-primary" />
+                  <span className="text-lg sm:text-xl font-bold font-headline">Rahul</span>
                 </Link>
                 <nav className="flex flex-col gap-4 text-lg">
                   <NavItems />

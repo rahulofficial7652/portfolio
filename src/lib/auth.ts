@@ -1,115 +1,126 @@
-import { cookies } from "next/headers";
-import bcrypt from "bcryptjs";
-import { z } from "zod";
+import crypto from 'node:crypto';
+import bcrypt from 'bcryptjs';
+import { cookies } from 'next/headers';
+import { NextResponse } from 'next/server';
+import {
+  ADMIN_SESSION_COOKIE,
+  getAdminSessionCookieOptions,
+  resolveConfiguredAdminEmail,
+  signAdminSessionToken,
+  verifyAdminSessionToken,
+  type AdminSession,
+} from './session';
 
-const adminCredentialsSchema = z.object({
-  username: z.string().trim().min(1),
-  password: z.string().optional(),
-  passwordHash: z.string().optional(),
-  sessionSecret: z.string().optional(),
-});
+// Valid bcrypt hash used when email fails to avoid timing side channels.
+const DUMMY_BCRYPT_HASH = '$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy';
 
-const env = adminCredentialsSchema.safeParse({
-  username: process.env.ADMIN_USERNAME,
-  password: process.env.ADMIN_PASSWORD,
-  passwordHash: process.env.ADMIN_PASSWORD_HASH,
-  sessionSecret: process.env.ADMIN_SESSION_SECRET,
-});
+function constantTimeStringEqual(a: string, b: string): boolean {
+  const digestA = crypto.createHash('sha256').update(a).digest();
+  const digestB = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(digestA, digestB);
+}
 
-export const adminConfig = env.success ? env.data : null;
-
-export type AdminSession = {
-  username: string;
-};
-
-function looksLikeBcryptHash(value: string) {
-  return /^\$2[aby]\$/.test(value);
+function looksLikeBcryptHash(value: string): boolean {
+  return /^\$2[aby]\$\d{2}\$.{53}$/.test(value);
 }
 
 /**
- * Check whether the current browser session is logged in as admin.
+ * Checks whether all required admin authentication environment variables are configured.
+ */
+export function isAdminAuthConfigured(): boolean {
+  const hasEmail = Boolean(resolveConfiguredAdminEmail());
+  const hasSecret = Boolean(process.env.ADMIN_SESSION_SECRET?.trim() && process.env.ADMIN_SESSION_SECRET.trim().length >= 16);
+  const hash = process.env.ADMIN_PASSWORD_HASH?.trim();
+  const hasValidHash = Boolean(hash && looksLikeBcryptHash(hash));
+  const hasDevPassword = process.env.NODE_ENV !== 'production' && Boolean(process.env.ADMIN_PASSWORD);
+
+  return hasEmail && hasSecret && (hasValidHash || hasDevPassword);
+}
+
+/**
+ * Verifies admin email and password against environment configuration using
+ * bcrypt (production + dev) or constant-time comparison (dev fallback only).
+ */
+export async function verifyAdminCredentials(email: string, password: string): Promise<AdminSession | null> {
+  const configuredEmail = resolveConfiguredAdminEmail();
+  const normalizedInputEmail = email.trim().toLowerCase();
+
+  if (!configuredEmail || !isAdminAuthConfigured()) {
+    return null;
+  }
+
+  const emailMatches = constantTimeStringEqual(normalizedInputEmail, configuredEmail);
+  const configuredHash = process.env.ADMIN_PASSWORD_HASH?.trim();
+
+  let passwordMatches = false;
+
+  if (configuredHash && looksLikeBcryptHash(configuredHash)) {
+    passwordMatches = await bcrypt.compare(password, emailMatches ? configuredHash : DUMMY_BCRYPT_HASH);
+  } else if (process.env.NODE_ENV !== 'production' && process.env.ADMIN_PASSWORD) {
+    // Perform dummy bcrypt work on mismatched email, then constant-time compare in dev fallback.
+    await bcrypt.compare(password, DUMMY_BCRYPT_HASH);
+    passwordMatches = constantTimeStringEqual(password, process.env.ADMIN_PASSWORD);
+  } else {
+    await bcrypt.compare(password, DUMMY_BCRYPT_HASH);
+    passwordMatches = false;
+  }
+
+  if (!emailMatches || !passwordMatches) {
+    return null;
+  }
+
+  return { email: configuredEmail };
+}
+
+/**
+ * Returns the verified admin session from cookies, or null if unauthenticated.
+ */
+export async function getAdminSession(): Promise<AdminSession | null> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
+  return verifyAdminSessionToken(token);
+}
+
+/**
+ * Server-side session verification helper for Server Components and API routes.
  */
 export async function requireAdmin(): Promise<AdminSession | null> {
-  if (!adminConfig?.username) {
-    return null;
-  }
-
-  const cookieStore = await cookies();
-
-  const isLoggedIn =
-    cookieStore.get("admin_session")?.value === "authenticated";
-
-  if (!isLoggedIn) {
-    return null;
-  }
-
-  return {
-    username: adminConfig.username,
-  };
+  return getAdminSession();
 }
 
 /**
- * Kept for compatibility with existing code.
+ * Convenience helper for API routes returning a clean 401 response if unauthorized.
  */
-export async function createAdminSession() {
-  if (!adminConfig?.username) {
-    return null;
+export async function requireAdminForApi(): Promise<
+  { session: AdminSession; errorResponse?: never } | { session?: never; errorResponse: NextResponse }
+> {
+  const session = await requireAdmin();
+  if (!session) {
+    return {
+      errorResponse: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }),
+    };
   }
-
-  return "authenticated";
+  return { session };
 }
 
 /**
- * Create a browser-session cookie.
- *
- * No maxAge or expires:
- * this makes it a session cookie rather than a persistent cookie.
+ * Issues a signed session cookie on the response cookie store.
  */
-export async function setAdminSession(token?: string) {
+export async function setAdminSessionCookie(email: string): Promise<void> {
+  const token = await signAdminSessionToken(email);
   const cookieStore = await cookies();
+  cookieStore.set(ADMIN_SESSION_COOKIE, token, getAdminSessionCookieOptions());
+}
 
-  cookieStore.set("admin_session", "authenticated", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    path: "/",
+/**
+ * Clears the admin session cookie.
+ */
+export async function clearAdminSessionCookie(): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.set(ADMIN_SESSION_COOKIE, '', {
+    ...getAdminSessionCookieOptions(),
+    maxAge: 0,
   });
 }
 
-/**
- * Logout.
- */
-export async function clearAdminSession() {
-  const cookieStore = await cookies();
-
-  cookieStore.delete("admin_session");
-}
-
-/**
- * Check username/password directly against environment variables.
- */
-export async function verifyAdminCredentials(username: string, password: string) {
-  if (!adminConfig?.username) {
-    return false;
-  }
-
-  if (username !== adminConfig.username) {
-    return false;
-  }
-
-  const configuredPasswordHash = adminConfig.passwordHash;
-  if (configuredPasswordHash) {
-    if (looksLikeBcryptHash(configuredPasswordHash)) {
-      return bcrypt.compare(password, configuredPasswordHash);
-    }
-
-    return password === configuredPasswordHash;
-  }
-
-  const configuredPassword = adminConfig.password;
-  if (configuredPassword) {
-    return password === configuredPassword;
-  }
-
-  return false;
-}
+export type { AdminSession };
