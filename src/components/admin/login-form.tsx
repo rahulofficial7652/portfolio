@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -10,8 +9,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 export function AdminLoginForm() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -30,27 +27,19 @@ export function AdminLoginForm() {
         body: JSON.stringify({ email, password }),
       });
 
-      const data = await response.json().catch(() => ({}));
+      const data = await response.json().catch(() => null);
+      const backendMessage =
+        typeof data?.error === 'string' && data.error.trim()
+          ? data.error
+          : `Request failed (${response.status}).`;
 
-      if (!response.ok) {
-        const msg = data.error || 'Authentication failed.';
-        setError(msg);
-        toast.error('Login failed', { description: msg });
-        return;
-      }
-
-      toast.success('Welcome back!', { description: 'Signed in to Portfolio CMS.' });
-      const rawNext = searchParams.get('next') || '';
-      const safeNext =
-        rawNext.startsWith('/admin') && !rawNext.startsWith('//') ? rawNext : '/admin';
-
-      router.replace(safeNext);
-      router.refresh();
+      setError(backendMessage);
+      toast.error(backendMessage);
     } catch (err) {
-      console.error('[Admin Login Error]', err);
-      const msg = 'Unable to reach authentication service.';
-      setError(msg);
-      toast.error('Connection error', { description: msg });
+      console.error('[Admin Login Network Error]', err);
+      const networkMsg = 'Unable to reach server. Please try again.';
+      setError(networkMsg);
+      toast.error(networkMsg);
     } finally {
       setIsSubmitting(false);
     }

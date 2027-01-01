@@ -16,12 +16,12 @@ type NewPostPageProps = {
 export default async function NewAdminPostPage({ searchParams }: NewPostPageProps) {
   const session = await requireAdmin();
   if (!session) {
-    redirect('/admin/login');
+    redirect('/admin');
   }
 
   if (!isMongoConfigured()) {
     return (
-      <AdminGuard>
+      <AdminGuard adminEmail={session.email}>
         <DbUnconfiguredNotice resource="create posts" />
       </AdminGuard>
     );
@@ -36,7 +36,7 @@ export default async function NewAdminPostPage({ searchParams }: NewPostPageProp
     resolvedSearch.type === 'PROJECT_CASE_STUDY' ? 'PROJECT_CASE_STUDY' : 'BLOG';
 
   return (
-    <AdminGuard>
+    <AdminGuard adminEmail={session.email}>
       <PostEditor
         projects={projects}
         defaultProjectId={resolvedSearch.projectId}

@@ -6,8 +6,8 @@ export async function middleware(request: NextRequest) {
   const token = request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
   const session = await verifyAdminSessionToken(token);
 
-  // Public auth endpoint
-  if (pathname === '/api/admin/login') {
+  // Public auth endpoints (login always returns 401; verify validates one-time magic link)
+  if (pathname === '/api/admin/login' || pathname === '/api/admin/verify') {
     return NextResponse.next();
   }
 
@@ -19,7 +19,12 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Login page: redirect authenticated admins straight to dashboard
+  // /admin renders Login Panel directly when unauthenticated, or Dashboard when authenticated
+  if (pathname === '/admin') {
+    return NextResponse.next();
+  }
+
+  // /admin/login redirects straight to /admin when already authenticated
   if (pathname === '/admin/login') {
     if (session) {
       return NextResponse.redirect(new URL('/admin', request.url));
@@ -27,14 +32,10 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Protect all other /admin/* pages
-  if (pathname.startsWith('/admin')) {
+  // Protect all other /admin/* sub-pages by sending unauthenticated visitors to /admin login view
+  if (pathname.startsWith('/admin/')) {
     if (!session) {
-      const loginUrl = new URL('/admin/login', request.url);
-      if (pathname !== '/admin' && pathname.startsWith('/admin/') && !pathname.startsWith('//')) {
-        loginUrl.searchParams.set('next', pathname);
-      }
-      return NextResponse.redirect(loginUrl);
+      return NextResponse.redirect(new URL('/admin', request.url));
     }
     return NextResponse.next();
   }

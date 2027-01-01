@@ -12,12 +12,12 @@ export const dynamic = 'force-dynamic';
 export default async function AdminProjectsPage() {
   const session = await requireAdmin();
   if (!session) {
-    redirect('/admin/login');
+    redirect('/admin');
   }
 
   if (!isMongoConfigured()) {
     return (
-      <AdminGuard>
+      <AdminGuard adminEmail={session.email}>
         <DbUnconfiguredNotice resource="manage projects" />
       </AdminGuard>
     );
@@ -26,7 +26,7 @@ export default async function AdminProjectsPage() {
   const [projects, posts] = await Promise.all([listAdminProjects(), listAdminPostOptions()]);
 
   return (
-    <AdminGuard>
+    <AdminGuard adminEmail={session.email}>
       <ProjectsManager initialProjects={projects} availablePosts={posts} />
     </AdminGuard>
   );

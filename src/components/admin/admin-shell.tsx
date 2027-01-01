@@ -47,7 +47,7 @@ export function AdminShell({ adminEmail, children }: AdminShellProps) {
     try {
       await fetch('/api/admin/logout', { method: 'POST' });
     } finally {
-      router.replace('/admin/login');
+      router.replace('/admin');
       router.refresh();
     }
   }

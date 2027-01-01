@@ -1,6 +1,5 @@
 import React from 'react';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
 import {
   AlertTriangle,
   ArrowRight,
@@ -15,6 +14,7 @@ import {
   UserCircle2,
 } from 'lucide-react';
 import { AdminGuard } from '@/components/admin/admin-guard';
+import { AdminLoginScreen } from '@/components/admin/login-screen';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -26,7 +26,7 @@ export const dynamic = 'force-dynamic';
 export default async function AdminOverviewPage() {
   const session = await requireAdmin();
   if (!session) {
-    redirect('/admin/login');
+    return <AdminLoginScreen />;
   }
 
   const overview = await getAdminOverviewData();
@@ -98,7 +98,7 @@ export default async function AdminOverviewPage() {
   ];
 
   return (
-    <AdminGuard>
+    <AdminGuard adminEmail={session.email}>
       <div className="mx-auto max-w-6xl space-y-8">
         {/* Gradient Hero Banner */}
         <div className="relative overflow-hidden rounded-2xl border border-indigo-500/30 bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 p-6 text-white shadow-xl shadow-indigo-500/15 sm:p-8">

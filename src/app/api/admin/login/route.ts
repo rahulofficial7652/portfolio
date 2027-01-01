@@ -1,17 +1,16 @@
 import { NextResponse } from 'next/server';
-import {
-  isAdminAuthConfigured,
-  setAdminSessionCookie,
-  verifyAdminCredentials,
-} from '@/lib/auth';
+import { createAndSendAdminMagicLink } from '@/lib/admin-magic-link';
 import { handleApiError } from '@/lib/api-utils';
+import { isAdminAuthConfigured, verifyAdminCredentials } from '@/lib/auth';
+import { logDetailedServerError } from '@/lib/error-logger';
 import {
   checkLoginRateLimit,
-  clearLoginRateLimit,
   getClientIp,
   recordFailedLoginAttempt,
 } from '@/lib/rate-limit';
 import { adminLoginSchema } from '@/lib/validations/auth';
+
+const UNIFORM_INVALID_RESPONSE = { error: 'Invalid email or password.' };
 
 export async function POST(request: Request) {
   try {
@@ -53,21 +52,35 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const parsed = adminLoginSchema.parse(body);
+    const parsed = adminLoginSchema.safeParse(body);
 
-    const session = await verifyAdminCredentials(parsed.email, parsed.password);
-    if (!session) {
+    if (!parsed.success) {
       recordFailedLoginAttempt(clientIp);
-      return NextResponse.json(
-        { error: 'Invalid email or password.' },
-        { status: 401 }
-      );
+      return NextResponse.json(UNIFORM_INVALID_RESPONSE, { status: 401 });
     }
 
-    clearLoginRateLimit(clientIp);
-    await setAdminSessionCookie(session.email);
+    const verifiedAdmin = await verifyAdminCredentials(parsed.data.email, parsed.data.password);
 
-    return NextResponse.json({ ok: true, email: session.email }, { status: 200 });
+    if (!verifiedAdmin) {
+      recordFailedLoginAttempt(clientIp);
+      console.warn(
+        `[ADMIN AUTH FAILED] ${new Date().toISOString()} — Invalid credentials from IP ${clientIp}`
+      );
+      return NextResponse.json(UNIFORM_INVALID_RESPONSE, { status: 401 });
+    }
+
+    // Valid credentials: do NOT create a session cookie here and do NOT report success to frontend.
+    // Send a single-use magic link strictly to the configured admin email and log success in terminal only.
+    try {
+      await createAndSendAdminMagicLink(verifiedAdmin.email, request);
+    } catch (magicError) {
+      logDetailedServerError('POST /api/admin/login magic-link', magicError, {
+        email: verifiedAdmin.email,
+      });
+    }
+
+    // Always return the exact same backend error response as invalid credentials.
+    return NextResponse.json(UNIFORM_INVALID_RESPONSE, { status: 401 });
   } catch (error) {
     return handleApiError(error, 'POST /api/admin/login');
   }

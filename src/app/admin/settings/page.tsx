@@ -12,12 +12,12 @@ export const dynamic = 'force-dynamic';
 export default async function AdminSettingsPage() {
   const session = await requireAdmin();
   if (!session) {
-    redirect('/admin/login');
+    redirect('/admin');
   }
 
   if (!isMongoConfigured()) {
     return (
-      <AdminGuard>
+      <AdminGuard adminEmail={session.email}>
         <DbUnconfiguredNotice resource="manage site settings" />
       </AdminGuard>
     );
@@ -25,7 +25,7 @@ export default async function AdminSettingsPage() {
 
   const config = await getAdminSiteConfig();
   return (
-    <AdminGuard>
+    <AdminGuard adminEmail={session.email}>
       <SettingsForm initialConfig={config} />
     </AdminGuard>
   );

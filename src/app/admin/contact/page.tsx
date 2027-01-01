@@ -12,12 +12,12 @@ export const dynamic = 'force-dynamic';
 export default async function AdminContactPage() {
   const session = await requireAdmin();
   if (!session) {
-    redirect('/admin/login');
+    redirect('/admin');
   }
 
   if (!isMongoConfigured()) {
     return (
-      <AdminGuard>
+      <AdminGuard adminEmail={session.email}>
         <DbUnconfiguredNotice resource="manage contact and social links" />
       </AdminGuard>
     );
@@ -25,7 +25,7 @@ export default async function AdminContactPage() {
 
   const config = await getAdminSiteConfig();
   return (
-    <AdminGuard>
+    <AdminGuard adminEmail={session.email}>
       <ContactManager initialConfig={config} />
     </AdminGuard>
   );

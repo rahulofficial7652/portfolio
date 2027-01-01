@@ -16,7 +16,7 @@ export async function AdminGuard({
 
   const session = await requireAdmin();
   if (!session) {
-    redirect('/admin/login');
+    redirect('/admin');
   }
 
   return <AdminShell adminEmail={session.email}>{children}</AdminShell>;

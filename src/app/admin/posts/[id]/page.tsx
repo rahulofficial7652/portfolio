@@ -17,12 +17,12 @@ type EditPostPageProps = {
 export default async function EditAdminPostPage({ params }: EditPostPageProps) {
   const session = await requireAdmin();
   if (!session) {
-    redirect('/admin/login');
+    redirect('/admin');
   }
 
   if (!isMongoConfigured()) {
     return (
-      <AdminGuard>
+      <AdminGuard adminEmail={session.email}>
         <DbUnconfiguredNotice resource="edit posts" />
       </AdminGuard>
     );
@@ -43,7 +43,7 @@ export default async function EditAdminPostPage({ params }: EditPostPageProps) {
   }
 
   return (
-    <AdminGuard>
+    <AdminGuard adminEmail={session.email}>
       <PostEditor initialPost={post} projects={projects} />
     </AdminGuard>
   );

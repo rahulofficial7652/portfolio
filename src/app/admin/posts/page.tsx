@@ -12,12 +12,12 @@ export const dynamic = 'force-dynamic';
 export default async function AdminPostsPage() {
   const session = await requireAdmin();
   if (!session) {
-    redirect('/admin/login');
+    redirect('/admin');
   }
 
   if (!isMongoConfigured()) {
     return (
-      <AdminGuard>
+      <AdminGuard adminEmail={session.email}>
         <DbUnconfiguredNotice resource="manage blog posts" />
       </AdminGuard>
     );
@@ -25,7 +25,7 @@ export default async function AdminPostsPage() {
 
   const posts = await listAdminPosts();
   return (
-    <AdminGuard>
+    <AdminGuard adminEmail={session.email}>
       <PostsManager initialPosts={posts} />
     </AdminGuard>
   );
